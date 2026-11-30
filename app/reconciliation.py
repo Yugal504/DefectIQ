@@ -166,12 +166,16 @@ def reconcile(data: WorkbookData, github_repo: str) -> list[ConsolidatedDefect]:
             continue
         gh = gh_by_id.get(gid)
         if gh is None:
-            continue  # blank Issue Statuses row (ID not present in GitHub Export)
+            continue
+        has_gh = gh is not None
+        gh = gh or {}
 
-        aid = norm_id(row.get("smart_sheet_action_id"))
+        aid = norm_id(row.get("smart_sheet_action_id")) or (
+            _linked_action_id(gh) if has_gh else None
+        )
         ss = ss_by_action.get(aid) if aid else None
         has_ss_id = aid is not None
-        source = "Both" if has_ss_id else "GitHub"
+        source = "Both" if has_ss_id else ("GitHub" if has_gh else "Issue Statuses")
 
         gh_status = gh.get("status")
         proj_status = gh.get("project_status")
@@ -200,6 +204,8 @@ def reconcile(data: WorkbookData, github_repo: str) -> list[ConsolidatedDefect]:
         seen_git.add(gid)
         if is_dup:
             validation = "Duplicate"
+        elif not has_gh:
+            validation = "Requires Review"
         elif not has_ss_id:
             validation = "Missing"  # GitHub issue not linked to a Smartsheet action
         elif has_ss_id and ss is None:
@@ -235,7 +241,7 @@ def reconcile(data: WorkbookData, github_repo: str) -> list[ConsolidatedDefect]:
                 ntt_category=(ss.get("ntt_category") if ss else None),
                 labels=gh.get("labels"),
                 source_availability=source,
-                github_url=_github_url(github_repo, gid),
+                github_url=_github_url(github_repo, gid) if has_gh else None,
                 data_validation_status=validation,
                 issue_source=gh.get("issue_source"),
             )
