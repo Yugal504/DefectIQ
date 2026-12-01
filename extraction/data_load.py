@@ -136,12 +136,19 @@ def _load_rows(ws, src_header, src_rows, label: str, coerce, mode: str) -> int:
     """
     _, mapping, matched, unmatched = _build_mapping(ws, src_header)
 
-    existing = max(ws.max_row - 1, 0)  # minus header row
-    if mode == "replace" and existing > 0:
-        ws.delete_rows(2, existing)
+    if mode != "replace":
+        _compact_data_region(ws)  # self-heal any gap above stranded data
+    last_data = _last_data_row(ws, list(mapping.values()))
+    existing = max(last_data - 1, 0)  # data rows below the header
+    if mode == "replace":
+        # Clear EVERY row below the header (incl. blank styled rows) so the
+        # fresh snapshot starts clean at row 2.
+        total = ws.max_row - 1
+        if total > 0:
+            ws.delete_rows(2, total)
         start_row = 2
     else:
-        start_row = ws.max_row + 1 if existing > 0 else 2
+        start_row = last_data + 1 if existing > 0 else 2
 
     print(f"  [{label}] mode={mode}; matched {len(matched)}/{len(src_header)} source "
           f"columns; existing rows={existing}; writing {len(src_rows)} rows at row {start_row}.")
@@ -152,6 +159,9 @@ def _load_rows(ws, src_header, src_rows, label: str, coerce, mode: str) -> int:
         for s_idx, m_col in mapping.items():
             val = s_row[s_idx] if s_idx < len(s_row) else None
             ws.cell(row=start_row + r, column=m_col, value=coerce(val) if coerce else val)
+
+    final_last = (start_row + len(src_rows) - 1) if src_rows else max(last_data, 1)
+    _fit_tables(ws, final_last)
     return len(src_rows)
 
 
@@ -162,6 +172,85 @@ def _cmp(value) -> str:
     if isinstance(value, float) and value.is_integer():
         value = int(value)
     return str(value).strip()
+
+
+def _last_data_row(ws, columns) -> int:
+    """Row number of the last row that actually holds data in `columns`.
+
+    openpyxl's ws.max_row counts blank cells that merely carry styling, and an
+    Excel Table pads its range with many blank rows (e.g. a table defined over
+    A1:AJ1500 reports max_row ~1500 even with a handful of real rows). Trusting
+    max_row therefore appends far below the real data (GitHub) or past the end
+    of the Table (Smartsheet). We scan up from the bottom and return the first
+    row with real content, or 1 (header only) when there are no data rows.
+    """
+    cols = list(columns) or list(range(1, ws.max_column + 1))
+    for r in range(ws.max_row, 1, -1):
+        if any(_cmp(ws.cell(row=r, column=c).value) for c in cols):
+            return r
+    return 1
+
+
+def _compact_data_region(ws) -> int:
+    """Delete fully-empty rows between the header and the last data row so the
+    real records sit contiguously starting at row 2.
+
+    Earlier buggy runs appended far below the data (e.g. GitHub rows 573-577,
+    Smartsheet rows 2043-2048) leaving a large empty gap above. This pulls those
+    rows up. It is idempotent: once the data is contiguous it does nothing.
+    Returns the new last data row. Cell styles of the surviving rows are kept
+    (delete_rows shifts them up).
+    """
+    max_c = ws.max_column
+    last = _last_data_row(ws, range(1, max_c + 1))
+    if last < 2:
+        return 1
+    empties = [
+        r for r in range(2, last + 1)
+        if not any(_cmp(ws.cell(row=r, column=c).value) for c in range(1, max_c + 1))
+    ]
+    if not empties:
+        return last
+    # Delete contiguous empty ranges from the bottom up so row indices below the
+    # range we are deleting do not shift under us.
+    empties.sort(reverse=True)
+    group = [empties[0]]
+    for r in empties[1:]:
+        if r == group[-1] - 1:
+            group.append(r)
+        else:
+            ws.delete_rows(group[-1], len(group))
+            group = [r]
+    ws.delete_rows(group[-1], len(group))
+    return _last_data_row(ws, range(1, ws.max_column + 1))
+
+
+def _fit_tables(ws, last_row: int) -> None:
+    """Resize every Excel Table on the sheet so it spans the header plus data
+    rows through `last_row` (its columns are left unchanged).
+
+    This keeps appended rows INSIDE the table and trims the big blank padded
+    range that otherwise inflates ws.max_row - so both export sheets behave the
+    same: new rows land immediately after the existing data, within the table.
+    """
+    from openpyxl.utils import get_column_letter, range_boundaries
+
+    tables = getattr(ws, "tables", None)
+    if not tables:
+        return
+    for name in list(tables.keys()):
+        tbl = tables[name]
+        min_c, min_r, max_c, _max_r = range_boundaries(tbl.ref)
+        # An Excel Table must keep at least one data row under the header.
+        new_last = max(last_row, min_r + 1)
+        new_ref = (
+            f"{get_column_letter(min_c)}{min_r}:"
+            f"{get_column_letter(max_c)}{new_last}"
+        )
+        tbl.ref = new_ref
+        auto = getattr(tbl, "autoFilter", None)
+        if auto is not None and getattr(auto, "ref", None):
+            auto.ref = new_ref
 
 
 def _build_mapping(ws, src_header):
@@ -206,9 +295,14 @@ def _upsert_rows(ws, src_header, src_rows, label: str, coerce, key_name: str) ->
               f"falling back to append (no rows removed).")
         return _load_rows(ws, src_header, src_rows, label, coerce, "append")
 
+    # Pull any stranded data up so records are contiguous from row 2, then find
+    # the real end of data (ws.max_row is inflated by blank styled/Table rows).
+    _compact_data_region(ws)
+    last_data = _last_data_row(ws, set(mapping.values()) | {key_m_col})
+
     # Index existing master rows by their key value (first occurrence wins).
     index: dict[str, int] = {}
-    for r in range(2, ws.max_row + 1):
+    for r in range(2, last_data + 1):
         kv = _cmp(ws.cell(row=r, column=key_m_col).value)
         if kv and kv not in index:
             index[kv] = r
@@ -221,7 +315,7 @@ def _upsert_rows(ws, src_header, src_rows, label: str, coerce, key_name: str) ->
         return out
 
     appended = updated = unchanged = blank = 0
-    next_row = ws.max_row + 1
+    next_row = last_data + 1
     for s_row in src_rows:
         raw_key = s_row[key_s_idx] if key_s_idx < len(s_row) else None
         kv = _cmp(coerce(raw_key) if coerce else raw_key)
@@ -254,6 +348,9 @@ def _upsert_rows(ws, src_header, src_rows, label: str, coerce, key_name: str) ->
             index[kv] = next_row
             next_row += 1
             appended += 1
+
+    # Grow/trim the sheet's Table so appended rows sit inside it.
+    _fit_tables(ws, next_row - 1)
 
     extra = f" (incl. {blank} without a key)" if blank else ""
     print(f"  [{label}] upsert on '{key_name}': appended {appended}{extra}, "
