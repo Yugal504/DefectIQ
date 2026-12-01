@@ -696,8 +696,20 @@ def main() -> None:
 
     # Allow launching ONLY the dashboard (skip GitHub/Smartsheet/data-load).
     #   python main.py --dashboard-only   (aliases: --dashboard, -d)
+    # Or fetch the latest data ONLY (GitHub + Smartsheet + data load) and skip
+    # starting the dashboard - handy while a separate `python run.py` dashboard
+    # is already running. Two equivalent ways to turn the dashboard step off:
+    #   * .env:  START_DASHBOARD=false      (persistent toggle)
+    #   * CLI :  python main.py --extract-only   (aliases: --fetch, --no-dashboard, -e)
     argv = [a.lower() for a in sys.argv[1:]]
     dashboard_only = any(a in ("--dashboard-only", "--dashboard", "-d") for a in argv)
+    # START_DASHBOARD=false in .env skips the dashboard step for every run.
+    start_dashboard = os.getenv("START_DASHBOARD", "true").strip().lower() not in (
+        "false", "0", "no", "off",
+    )
+    extract_only = (not start_dashboard) or any(
+        a in ("--extract-only", "--fetch", "--no-dashboard", "-e") for a in argv
+    )
     if dashboard_only:
         agent_url = os.getenv("AGENT_URL", "http://127.0.0.1:8000")
         print("=" * 70)
@@ -740,6 +752,20 @@ def main() -> None:
 
     # --- Service 3: Data load (load sources into the master) -----------------
     loaded = data_load(cfg)
+
+    # Fetch-only: stop here so an already-running `python run.py` dashboard is
+    # left completely untouched. Click "Refresh" in that dashboard to load the
+    # new data (it re-reads the master workbook).
+    if extract_only:
+        print("\n" + "=" * 70)
+        print("EXTRACT-ONLY mode: latest data fetched and loaded into the master.")
+        print(f"  Service 1 GitHub CSV   : {csv_file if csv_file else 'NOT DOWNLOADED'}")
+        print(f"  Service 2 Smartsheet   : {xlsx_file if xlsx_file else 'NOT DOWNLOADED'}")
+        print(f"  Service 3 Data load    : {'OK' if loaded else 'FAILED/SKIPPED'}")
+        print("Dashboard was NOT started/touched. If a dashboard is running,")
+        print("click 'Refresh' there to pick up the new data.")
+        print("=" * 70)
+        return
 
     # --- Service 4: Dashboard (FastAPI app) ----------------------------------
     agent_proc, browser_proc = dashboard_service(cfg)
