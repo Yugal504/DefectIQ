@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>DefectIQ AI Solution – Setup &amp; Run Guide</title>
+<style>
+  :root { --blue:#0033a0; --light:#eef2fb; --ink:#1b1b1b; --muted:#555; --line:#d8dee9; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; padding:0; }
+  body {
+    font-family: "Segoe UI", Arial, sans-serif;
+    color: var(--ink); font-size: 12.5px; line-height: 1.55;
+  }
+  h1, h2, h3 { color: var(--blue); line-height: 1.25; }
+  h1 { font-size: 30px; margin: 0 0 6px; }
+  h2 {
+    font-size: 19px; margin: 26px 0 8px; padding-bottom: 5px;
+    border-bottom: 2px solid var(--blue);
+  }
+  h3 { font-size: 15px; margin: 18px 0 6px; }
+  p { margin: 7px 0; }
+  code, pre { font-family: "Consolas", "Courier New", monospace; }
+  code { background: var(--light); padding: 1px 5px; border-radius: 3px; font-size: 11.5px; }
+  pre {
+    background: #0f172a; color: #e6edf7; padding: 12px 14px; border-radius: 6px;
+    overflow-x: auto; font-size: 11px; line-height: 1.5; white-space: pre-wrap; word-break: break-word;
+  }
+  pre code { background: none; color: inherit; padding: 0; }
+  table { border-collapse: collapse; width: 100%; margin: 10px 0; font-size: 11.5px; }
+  th, td { border: 1px solid var(--line); padding: 6px 9px; text-align: left; vertical-align: top; }
+  th { background: var(--blue); color: #fff; }
+  tr:nth-child(even) td { background: #f6f8fd; }
+  .note {
+    background: var(--light); border-left: 4px solid var(--blue);
+    padding: 9px 13px; margin: 11px 0; border-radius: 0 4px 4px 0;
+  }
+  .warn {
+    background: #fff4e5; border-left: 4px solid #d97706;
+    padding: 9px 13px; margin: 11px 0; border-radius: 0 4px 4px 0;
+  }
+  .step { font-weight: 600; color: var(--blue); }
+  ol, ul { margin: 7px 0 7px 22px; }
+  li { margin: 4px 0; }
+  a { color: var(--blue); text-decoration: none; }
+  .cover {
+    height: 100vh; display: flex; flex-direction: column; justify-content: center;
+    page-break-after: always; text-align: left; padding: 0 10px;
+  }
+  .cover .tag { color: var(--muted); font-size: 15px; margin-top: 4px; }
+  .cover .bar { width: 90px; height: 6px; background: var(--blue); margin: 18px 0; }
+  .cover .meta { margin-top: 40px; color: var(--muted); font-size: 12px; }
+  .toc { page-break-after: always; }
+  .toc ol { margin-left: 18px; }
+  .toc a { color: var(--ink); }
+  section { page-break-inside: auto; }
+  h2 { page-break-after: avoid; }
+  .avoid-break { page-break-inside: avoid; }
+  footer { margin-top: 30px; padding-top: 10px; border-top: 1px solid var(--line); color: var(--muted); font-size: 10.5px; }
+  @page { margin: 16mm 14mm; }
+</style>
+</head>
+<body>
+
+<!-- ===================== COVER ===================== -->
+<div class="cover">
+  <h1>DefectIQ AI Solution</h1>
+  <div class="tag">Setup &amp; Run Guide for Non-Technical Users</div>
+  <div class="bar"></div>
+  <p style="max-width:560px; color:#333;">
+    A plain-language, step-by-step guide to configure the service with your own
+    credentials and run it on your own Windows computer — no coding experience
+    needed. Follow the steps in order.
+  </p>
+  <div class="meta">
+    Covers: configuring <code>.env</code> &middot; running the full service
+    (<code>main.py</code>) &middot; running the dashboard only &middot; cleaning
+    saved browser sessions.<br><br>
+    This tool runs locally on a personal machine (not deployed to a server).
+  </div>
+</div>
+
+<!-- ===================== TOC ===================== -->
+<div class="toc">
+  <h2>Contents</h2>
+  <ol>
+    <li>What this service does</li>
+    <li>What you need before you start</li>
+    <li>One-time installation</li>
+    <li>Create your GitHub Personal Access Token</li>
+    <li><strong>Step 0 — Configure your credentials in <code>.env</code></strong></li>
+    <li><strong>Step 1 — Run the full service (<code>main.py</code>)</strong></li>
+    <li><strong>Step 2 — Run only the dashboard</strong></li>
+    <li><strong>Step 3 — Clean saved browser sessions (cache)</strong></li>
+    <li>Sign in to the dashboard</li>
+    <li>Where your files end up</li>
+    <li>Troubleshooting</li>
+    <li>Security reminders</li>
+  </ol>
+</div>
+
+<!-- ===================== 1 ===================== -->
+<section>
+<h2>1. What this service does</h2>
+<p>
+  The DefectIQ AI Solution automatically logs in to <strong>GitHub</strong> and
+  <strong>Smartsheet</strong>, exports the latest defects/issues from both,
+  combines them into a single Excel workbook, and then opens a web
+  <strong>dashboard with an AI chatbot</strong> so you can review everything in
+  one place.
+</p>
+<p>Everything runs with <strong>one command</strong>, and all of your settings live in a single file called <code>.env</code>.</p>
+<div class="note">
+  <strong>Good to know:</strong> This solution runs on your own computer. It is
+  not hosted on a server, so each person who wants to use it configures it once
+  on their own machine using this guide.
+</div>
+</section>
+
+<!-- ===================== 2 ===================== -->
+<section>
+<h2>2. What you need before you start</h2>
+<table>
+  <tr><th>Requirement</th><th>Details</th></tr>
+  <tr><td><strong>Windows PC</strong></td><td>Windows 10 or 11.</td></tr>
+  <tr><td><strong>Python 3.12</strong></td><td>Download from python.org. During install, tick <strong>“Add Python to PATH”</strong>. Use version 3.12 specifically.</td></tr>
+  <tr><td><strong>Google Chrome</strong> (recommended)<br>or Microsoft Edge</td><td>Used to automate the logins and to open the dashboard. Chrome is strongly preferred (see Troubleshooting about “IE mode”).</td></tr>
+  <tr><td><strong>Microsoft Excel</strong></td><td>Needed only if you want dashboard edits saved back into the workbook.</td></tr>
+  <tr><td><strong>GitHub account</strong></td><td>With access to the repository you want to track, plus a Personal Access Token (see Section 4).</td></tr>
+  <tr><td><strong>Smartsheet account</strong></td><td>With access to the sheet you want to export.</td></tr>
+  <tr><td><strong>Azure OpenAI</strong> (optional)</td><td>Endpoint + API key for the smarter chatbot. If left blank, the chatbot still works in a simpler offline mode.</td></tr>
+</table>
+</section>
+
+<!-- ===================== 3 ===================== -->
+<section>
+<h2>3. One-time installation</h2>
+<p>Open <strong>PowerShell</strong>, go to the project folder, and set up Python. Copy and paste each block below, one at a time, and wait for it to finish.</p>
+<pre><code># Go to the project folder (adjust if your path is different)
+cd "$env:USERPROFILE\OneDrive - NTT DATA, Inc\Desktop\DefectIQ_AI_Solution"
+
+# Create the project environment (one-time)
+py -3.12 -m venv .venv
+
+# Install everything the service needs
+.\.venv\Scripts\python.exe -m pip install --upgrade pip
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt</code></pre>
+<p>You only do this once per computer. Re-run the last line if you are told dependencies have changed.</p>
+</section>
+
+<!-- ===================== 4 ===================== -->
+<section>
+<h2>4. Create your GitHub Personal Access Token</h2>
+<p>The export step uses GitHub’s API, which needs a token (your password alone is not enough).</p>
+<ol>
+  <li>Sign in to GitHub in your normal browser.</li>
+  <li>Open <strong>Settings &rarr; Developer settings &rarr; Personal access tokens &rarr; Tokens (classic)</strong>, or go to <code>github.com/settings/tokens</code>.</li>
+  <li>Click <strong>Generate new token (classic)</strong>.</li>
+  <li>Give it a name (e.g. <em>DefectIQ</em>), set an expiry, and tick the <strong><code>repo</code></strong> scope.</li>
+  <li>Click <strong>Generate token</strong> and <strong>copy the value</strong> (it begins with <code>ghp_…</code>). You cannot see it again later, so paste it into <code>.env</code> right away.</li>
+</ol>
+</section>
+
+<!-- ===================== 5 / STEP 0 ===================== -->
+<section>
+<h2>5. Step 0 — Configure your credentials in <code>.env</code></h2>
+<p>All settings live in a file named <code>.env</code> in the project folder. Open it in a text editor (Notepad is fine) and fill in your own details. Everything else can usually stay at its default values.</p>
+<div class="note">
+  <strong>No <code>.env</code> file yet?</strong> Make a copy of <code>.env.example</code>,
+  rename the copy to <code>.env</code>, then edit <code>.env</code>.
+</div>
+
+<h3>GitHub section</h3>
+<pre><code>GITHUB_USERNAME=your-github-username
+GITHUB_PASSWORD=your-github-password
+GITHUB_TOKEN=ghp_your_personal_access_token
+GITHUB_REPO_URL=https://github.com/your-org/your-repo
+GITHUB_REPO=your-org/your-repo</code></pre>
+<ul>
+  <li><code>GITHUB_REPO_URL</code> — the full web address of your repository.</li>
+  <li><code>GITHUB_REPO</code> — just the <code>owner/repo</code> part; used to build issue links in the dashboard. Keep both pointing at the same repository.</li>
+</ul>
+
+<h3>Smartsheet section</h3>
+<pre><code>SERVICE_TYPE=org
+SMARTSHEET_USERNAME=you@yourcompany.com
+SMARTSHEET_PASSWORD=your-smartsheet-password
+SMARTSHEET_SHEET_NAME=Your Sheet Name
+SMARTSHEET_SHEET_URL=https://app.smartsheet.com/sheets/XXXXXXXXXXXX?view=grid</code></pre>
+<ul>
+  <li><code>SERVICE_TYPE</code> controls how the export menu is opened:
+    <ul>
+      <li><code>org</code> &rarr; File &rarr; Export &rarr; Export to Microsoft Excel</li>
+      <li><code>personal</code> &rarr; More options (&hellip;) &rarr; Export &rarr; Microsoft Excel</li>
+    </ul>
+    Pick the one that matches how <em>your</em> sheet’s menu looks.
+  </li>
+  <li><code>SMARTSHEET_SHEET_URL</code> — the address shown in your browser when the sheet is open.</li>
+</ul>
+
+<h3>Browser section</h3>
+<pre><code>BROWSER_PATH=
+REMOTE_DEBUG_PORT=9222
+CHROME_PATH=C:\Program Files\Google\Chrome\Application\chrome.exe
+CHROME_PROFILE_DIR=C:\PortableApps\automation_profile</code></pre>
+<ul>
+  <li>Leave <code>BROWSER_PATH</code> blank to auto-use installed Edge, then Chrome.</li>
+  <li>Set <code>CHROME_PATH</code> to your Chrome program file if the path is different.</li>
+  <li><code>CHROME_PROFILE_DIR</code> is a dedicated automation profile so the bot never touches your personal browser. You can leave it as-is.</li>
+</ul>
+
+<h3>Azure OpenAI (optional — smarter chatbot)</h3>
+<pre><code>AZURE_OPENAI_ENDPOINT=https://your-resource.openai.azure.com/
+AZURE_OPENAI_API_KEY=your-azure-openai-key
+AZURE_OPENAI_DEPLOYMENT=gpt-4.1
+AZURE_OPENAI_API_VERSION=2024-12-01-preview</code></pre>
+<p>If you leave the endpoint and key <strong>blank</strong>, the dashboard and chatbot still run — the chatbot simply uses a built-in offline mode.</p>
+
+<h3>Dashboard login accounts (optional)</h3>
+<p>The dashboard uses simple demo users defined in <code>DEMO_USERS</code>. For a quick start, keep the defaults (listed in Section 9). For anything beyond a demo, replace them with your own.</p>
+
+<div class="warn">
+  <strong>Keep <code>.env</code> private.</strong> It contains passwords and tokens.
+  Never email, share, or upload it. (The project already excludes it from version control.)
+</div>
+</section>
+
+<!-- ===================== 6 / STEP 1 ===================== -->
+<section>
+<h2>6. Step 1 — Run the full service (<code>main.py</code>)</h2>
+<p>This runs the complete workflow: both logins, both exports, the data merge, and the dashboard.</p>
+<pre><code>cd "$env:USERPROFILE\OneDrive - NTT DATA, Inc\Desktop\DefectIQ_AI_Solution"
+.\.venv\Scripts\python.exe main.py</code></pre>
+
+<p>It performs four steps in order:</p>
+<table>
+  <tr><th>#</th><th>Step</th><th>What happens</th></tr>
+  <tr><td>1</td><td><strong>GitHub</strong></td><td>Opens the browser, logs in, and exports issues to a CSV file.</td></tr>
+  <tr><td>2</td><td><strong>Smartsheet</strong></td><td>Opens a fresh browser, logs in, and exports the sheet to Excel.</td></tr>
+  <tr><td>3</td><td><strong>Data load</strong></td><td>Merges both exports into <code>data\Cockpit_Issue_Tracker.xlsm</code>.</td></tr>
+  <tr><td>4</td><td><strong>Dashboard</strong></td><td>Starts the web app and opens <code>http://127.0.0.1:8000</code>.</td></tr>
+</table>
+
+<div class="note avoid-break">
+  <strong>Completing MFA / SSO:</strong> During steps 1 and 2 the browser window
+  pauses so <em>you</em> can complete any two-factor authentication, single
+  sign-on, or CAPTCHA. Finish those prompts in the open browser window and the
+  service continues on its own.
+</div>
+
+<p><span class="step">To stop the service:</span> close the dashboard browser window, or press <strong>Ctrl + C</strong> in the PowerShell window.</p>
+</section>
+
+<!-- ===================== 7 / STEP 2 ===================== -->
+<section>
+<h2>7. Step 2 — Run only the dashboard</h2>
+<p>If the workbook is already up to date and you just want to open the dashboard (skipping the GitHub/Smartsheet exports), use either command below:</p>
+<pre><code>cd "$env:USERPROFILE\OneDrive - NTT DATA, Inc\Desktop\DefectIQ_AI_Solution"
+
+# Option A
+.\.venv\Scripts\python.exe main.py --dashboard-only
+
+# Option B (same result)
+.\.venv\Scripts\python.exe run.py</code></pre>
+<p>The dashboard opens at <code>http://127.0.0.1:8000</code>. Stop it the same way — close the window or press <strong>Ctrl + C</strong>.</p>
+</section>
+
+<!-- ===================== 8 / STEP 3 ===================== -->
+<section>
+<h2>8. Step 3 — Clean saved browser sessions (cache)</h2>
+<p>
+  The automation bot remembers logins in its own browser profile
+  (<code>CHROME_PROFILE_DIR</code>). If a <strong>previous</strong> GitHub/Smartsheet
+  session is still saved, the bot may silently sign in as the <strong>old
+  account</strong> and ignore the new credentials you set in <code>.env</code>.
+</p>
+<div class="warn">
+  <strong>Always clean the saved sessions whenever you change accounts</strong>
+  (for example, when a new team member starts using the tool, or you switch to
+  different credentials).
+</div>
+
+<p><span class="step">Before you run it:</span> close any automation browser window the service opened, and make sure the service is stopped (so port <code>9222</code> is free).</p>
+
+<pre><code>cd "$env:USERPROFILE\OneDrive - NTT DATA, Inc\Desktop\DefectIQ_AI_Solution"
+
+# Optional: preview what will happen, without changing anything
+.\.venv\Scripts\python.exe clear_sessions.py --dry-run
+
+# Actually clean the saved sessions
+.\.venv\Scripts\python.exe clear_sessions.py</code></pre>
+
+<p>What this does:</p>
+<ul>
+  <li>Safely <strong>backs up</strong> the automation profile to a timestamped folder — nothing is permanently deleted.</li>
+  <li>Resets <strong>both</strong> GitHub and Smartsheet saved sessions, saved account choices, and autofill.</li>
+  <li>Leaves your <strong>personal</strong> browser, downloads, and workbooks untouched.</li>
+  <li>Refuses to run if the browser/service is still open (close it first).</li>
+</ul>
+
+<div class="note avoid-break">
+  <strong>After cleaning:</strong> run the full service again (Section 6). The
+  first run will ask you to sign in and complete any MFA in the browser, using
+  your new credentials. The backup folder still contains sensitive data — keep
+  it private; you may delete old backups once the new account works.
+</div>
+</section>
+
+<!-- ===================== 9 ===================== -->
+<section>
+<h2>9. Sign in to the dashboard</h2>
+<p>When the dashboard opens at <code>http://127.0.0.1:8000</code>, sign in with one of the built-in demo accounts:</p>
+<table>
+  <tr><th>User</th><th>Password</th><th>Role</th></tr>
+  <tr><td><code>admin</code></td><td><code>admin123</code></td><td>Administrator (all + delete + audit)</td></tr>
+  <tr><td><code>pm</code></td><td><code>pm123</code></td><td>Project Manager</td></tr>
+  <tr><td><code>dev</code></td><td><code>dev123</code></td><td>Developer</td></tr>
+  <tr><td><code>user</code></td><td><code>user123</code></td><td>Business User</td></tr>
+  <tr><td><code>viewer</code></td><td><code>viewer123</code></td><td>Read-Only</td></tr>
+</table>
+<div class="warn">Change these passwords before using the dashboard for anything beyond a demo.</div>
+</section>
+
+<!-- ===================== 10 ===================== -->
+<section>
+<h2>10. Where your files end up</h2>
+<table>
+  <tr><th>Folder / file</th><th>Contents</th></tr>
+  <tr><td><code>downloads\github\</code></td><td>Exported GitHub issues (CSV)</td></tr>
+  <tr><td><code>downloads\smartsheet\</code></td><td>Exported Smartsheet file (.xlsx)</td></tr>
+  <tr><td><code>data\Cockpit_Issue_Tracker.xlsm</code></td><td>The master workbook the dashboard reads</td></tr>
+  <tr><td><code>data\Archive\</code></td><td>Timestamped backup of the workbook before each write</td></tr>
+  <tr><td><code>logs\service_log_&lt;timestamp&gt;.txt</code></td><td>Full log of each run (useful when asking for support)</td></tr>
+</table>
+</section>
+
+<!-- ===================== 11 ===================== -->
+<section>
+<h2>11. Troubleshooting</h2>
+<table>
+  <tr><th>Symptom</th><th>Likely cause &amp; fix</th></tr>
+  <tr><td>Bot logs in as the wrong / previous account</td><td>Old session saved. Stop the service, then clean sessions (Section 8).</td></tr>
+  <tr><td>Dashboard looks broken / blank, sign-in does nothing</td><td>Edge opened it in Internet Explorer (IE) mode (blue “e” icon). Open <code>http://127.0.0.1:8000</code> in Chrome, or set <code>DASHBOARD_BROWSER_PATH</code> / <code>CHROME_PATH</code> in <code>.env</code> to a Chrome program file.</td></tr>
+  <tr><td>“Port 9222 is in use” when cleaning sessions</td><td>The automation browser or a previous run is still open. Close it and retry.</td></tr>
+  <tr><td>“No browser found”</td><td>Set <code>BROWSER_PATH</code> or <code>CHROME_PATH</code> in <code>.env</code> to a valid Chrome/Edge program file.</td></tr>
+  <tr><td>“GITHUB_USERNAME / PASSWORD missing” or “GITHUB_TOKEN missing”</td><td>Fill those values in <code>.env</code> (Section 5).</td></tr>
+  <tr><td>Export ran but no CSV was created</td><td>The repo may have no issues, or the token lacks Issues read access. Recreate the token with the <code>repo</code> scope (Section 4).</td></tr>
+  <tr><td>Smartsheet step was skipped</td><td><code>SMARTSHEET_USERNAME</code> / <code>SMARTSHEET_PASSWORD</code> are blank in <code>.env</code>.</td></tr>
+  <tr><td>Wrong Smartsheet export menu</td><td>Switch <code>SERVICE_TYPE</code> between <code>org</code> and <code>personal</code> to match your sheet.</td></tr>
+  <tr><td>“Missing dependency”</td><td>Re-run: <code>.\.venv\Scripts\python.exe -m pip install -r requirements.txt</code></td></tr>
+  <tr><td>Login window seems to wait forever</td><td>Complete the MFA/SSO/CAPTCHA prompt in the open browser; it continues automatically once done.</td></tr>
+</table>
+<p>For anything else, open the newest file in the <code>logs\</code> folder and share it with your technical support contact.</p>
+</section>
+
+<!-- ===================== 12 ===================== -->
+<section>
+<h2>12. Security reminders</h2>
+<ul>
+  <li>Treat <code>.env</code> and any <code>…_backup_…</code> profile folders as <strong>secrets</strong>. Do not email, share, or upload them.</li>
+  <li>Rotate your GitHub token and Smartsheet password if you suspect they were exposed.</li>
+  <li>Change <code>APP_SECRET_KEY</code> and the demo account passwords before any real use.</li>
+</ul>
+<footer>
+  DefectIQ AI Solution — Setup &amp; Run Guide. Runs locally on a personal
+  Windows machine. Keep credentials private.
+</footer>
+</section>
+
+</body>
+</html>
