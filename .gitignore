@@ -8,8 +8,10 @@ logs/
 exports/
 downloads/
 
-# Local data (real workbook + generated overrides + backups)
-data/
+# Local data (generated overrides + backups stay local). The dashboard master
+# workbook IS tracked so the service has its source of truth in git.
+data/*
+!data/Cockpit_Issue_Tracker_MasterSheet.xlsm
 ~$*.xls*
 
 # Dedicated Chrome profile for the dashboard window (lets the service
