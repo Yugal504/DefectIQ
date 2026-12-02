@@ -44,7 +44,7 @@ SS_FIELD_COLS = {
     "description": 20,         # Comments
 }
 
-_LOCK = threading.Lock()
+WORKBOOK_LOCK = threading.Lock()
 
 
 def _norm(value) -> str:
@@ -114,7 +114,7 @@ def _apply(workbook_path: Path, github_issue_id, action_id, changes: Optional[di
         (SS_SHEET, SS_KEY_COL, action_id, SS_FIELD_COLS, "smartsheet"),
     ]
     abs_path = str(Path(workbook_path).resolve())
-    with _LOCK:
+    with WORKBOOK_LOCK:
         app = None
         wb = None
         try:

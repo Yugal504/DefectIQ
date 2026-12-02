@@ -371,7 +371,9 @@ def smartsheet_service(cfg: dict) -> Path | None:
         client.send("Runtime.enable")
 
         print("\n[1/2] Logging in to Smartsheet...")
-        smartsheet_login(client, cfg["ss_user"], cfg["ss_pass"], cfg["mfa_timeout"])
+        login_result = smartsheet_login(client, cfg["ss_user"], cfg["ss_pass"], cfg["mfa_timeout"])
+        if login_result == "LOGIN_FAILED":
+            return None
 
         print("\n[2/2] Exporting Smartsheet to Excel...")
         exported = smartsheet_export(client, cfg["ss_download_dir"], cfg["download_timeout"])
@@ -389,7 +391,11 @@ def smartsheet_service(cfg: dict) -> Path | None:
 def data_load(cfg: dict) -> bool:
     print("\n")
     try:
-        return data_load_service()
+        return data_load_service(
+            require_both=cfg.get("sync_only", False),
+            github_file=cfg.get("github_file"),
+            smartsheet_file=cfg.get("smartsheet_file"),
+        )
     except Exception as exc:  # noqa: BLE001
         print(f"Data load failed: {exc}")
         return False
@@ -698,6 +704,7 @@ def main() -> None:
     #   python main.py --dashboard-only   (aliases: --dashboard, -d)
     argv = [a.lower() for a in sys.argv[1:]]
     dashboard_only = any(a in ("--dashboard-only", "--dashboard", "-d") for a in argv)
+    sync_only = "--sync-only" in argv
     if dashboard_only:
         agent_url = os.getenv("AGENT_URL", "http://127.0.0.1:8000")
         print("=" * 70)
@@ -709,6 +716,7 @@ def main() -> None:
         return
 
     cfg = {
+        "sync_only": sync_only,
         "gh_user": os.getenv("GITHUB_USERNAME", "").strip(),
         "gh_pass": os.getenv("GITHUB_PASSWORD", "").strip(),
         "token": os.getenv("GITHUB_TOKEN", "").strip(),
@@ -725,6 +733,8 @@ def main() -> None:
         sys.exit("GITHUB_USERNAME / GITHUB_PASSWORD missing in .env")
     if not cfg["token"]:
         sys.exit("GITHUB_TOKEN missing in .env (required for the export API calls)")
+    if sync_only and _wait_for_port("127.0.0.1", cfg["port"], timeout=1):
+        sys.exit("The automation browser port is already in use; data sync stopped.")
 
     cfg["script_path"] = _ROOT / os.getenv("SCRIPT_PATH", "script.txt")
     cfg["gh_download_dir"] = _ROOT / os.getenv("GITHUB_DOWNLOAD_PATH", r"downloads\github")
@@ -735,11 +745,30 @@ def main() -> None:
     # --- Service 1: GitHub (open -> export CSV -> close) ---------------------
     csv_file = github_service(cfg)
 
+    if sync_only and not csv_file:
+        print("GitHub export failed; data sync stopped.")
+        sys.exit(21)
+
     # --- Service 2: Smartsheet (fresh browser -> export Excel -> close) ------
     xlsx_file = smartsheet_service(cfg)
 
+    if sync_only and not xlsx_file:
+        print("Smartsheet export failed; data sync stopped.")
+        sys.exit(22)
+
+    if sync_only:
+        cfg["github_file"] = csv_file
+        cfg["smartsheet_file"] = xlsx_file
+
     # --- Service 3: Data load (load sources into the master) -----------------
     loaded = data_load(cfg)
+
+    if sync_only:
+        if not loaded:
+            print("Data load failed; data sync stopped.")
+            sys.exit(23)
+        print("Data sync completed successfully.")
+        return
 
     # --- Service 4: Dashboard (FastAPI app) ----------------------------------
     agent_proc, browser_proc = dashboard_service(cfg)

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>DefectIQ · NTT DATA</title>
   <link rel="icon" href="/static/images/nttdata-blue-logo.svg" type="image/svg+xml" />
-  <link rel="stylesheet" href="/static/styles.css?v=50" />
+  <link rel="stylesheet" href="/static/styles.css?v=51" />
   <!-- Plotly is self-hosted and deferred so a blocked/slow corporate CDN can
        never stall the login page (previously broke sign-in in managed Edge). -->
   <script defer src="/static/vendor/plotly.min.js?v=2.35.2" charset="utf-8"></script>
@@ -49,6 +49,7 @@
         <span id="freshness" class="chip" title="Last successful data refresh"></span>
         <button id="btn-report" class="btn btn-ghost perm-download" title="Download consolidated report">⬇ Report</button>
         <button id="btn-refresh" class="btn btn-ghost" title="Re-read workbook & reconcile">⟳ Refresh</button>
+        <button id="btn-sync" class="btn btn-ghost" title="Sync GitHub and Smartsheet data" type="button"><span class="sync-spinner hidden" aria-hidden="true"></span><span class="sync-label">Data Sync</span></button>
         <span class="user-chip"><span id="user-name"></span><small id="user-role"></small></span>
         <button id="btn-logout" class="btn btn-ghost">Logout</button>
       </div>
@@ -63,7 +64,7 @@
             <h2 class="dash-title">Defect Overview</h2>
             <label class="switch" title="Include defects with no Issue Source / Priority / Status in the charts">
               <span class="switch-label">Show “None / Unspecified”</span>
-              <input type="checkbox" id="toggle-empty" />
+              <input type="checkbox" id="toggle-empty" checked />
               <span class="switch-track"><span class="switch-thumb"></span></span>
             </label>
           </div>
@@ -232,6 +233,6 @@
   </div>
 
   <div id="toast" class="toast hidden"></div>
-  <script src="/static/app.js?v=50"></script>
+  <script src="/static/app.js?v=53"></script>
 </body>
 </html>

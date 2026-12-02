@@ -20,11 +20,12 @@ import os
 import sys
 import time
 from pathlib import Path
+from urllib.parse import urlparse
 
 from dotenv import load_dotenv
 
 from .github_login import CDP, get_ws_url
-from .smartsheet_login import smartsheet_login
+from .smartsheet_login import _wait_for_login, smartsheet_login
 
 _ROOT = Path(__file__).resolve().parent.parent
 _ENV_PATH = _ROOT / ".env"
@@ -149,13 +150,20 @@ def smartsheet_export(client: CDP, download_dir: Path, timeout: int = 120) -> Pa
     time.sleep(8)
 
     # If the sheet bounced to login, authenticate then reopen.
-    if "/login" in (_ev(client, "window.location.href") or ""):
-        smartsheet_login(
-            client,
-            os.getenv("SMARTSHEET_USERNAME", "").strip(),
-            os.getenv("SMARTSHEET_PASSWORD", "").strip(),
-            int(os.getenv("MFA_WAIT_TIMEOUT", "300")),
-        )
+    current = urlparse(_ev(client, "window.location.href") or "")
+    if current.path.lower().startswith("/login") or (current.netloc and current.netloc.lower() != urlparse(sheet_url).netloc.lower()):
+        timeout = int(os.getenv("MFA_WAIT_TIMEOUT", "300"))
+        if current.path.lower().startswith("/login") and current.netloc.lower() == urlparse(sheet_url).netloc.lower():
+            login_result = smartsheet_login(
+                client,
+                os.getenv("SMARTSHEET_USERNAME", "").strip(),
+                os.getenv("SMARTSHEET_PASSWORD", "").strip(),
+                timeout,
+            )
+        else:
+            login_result = _wait_for_login(client, timeout)
+        if login_result == "LOGIN_FAILED":
+            return None
         client.send("Page.navigate", {"url": sheet_url})
         time.sleep(8)
 
@@ -175,7 +183,7 @@ def smartsheet_export(client: CDP, download_dir: Path, timeout: int = 120) -> Pa
         )
     before = _existing_xlsx(download_dir)
     for label, selector in menu_steps:
-        if service_type == "personal" and label == "Microsoft Excel":
+        if label in {"Microsoft Excel", "Export to Microsoft Excel"}:
             center = None
             for attempt in range(12):
                 export_center = _menuitem_center(client, "Export")
@@ -192,7 +200,9 @@ def smartsheet_export(client: CDP, download_dir: Path, timeout: int = 120) -> Pa
         if not center:
             print(f"'{label}' menu item did not appear in time.")
             return None
-        if service_type == "personal" and label == "Export":
+        if label == "Export":
+            print(f"Opening '{label}' submenu...")
+            _mouse_move(client, center["x"], center["y"])
             continue
         print(f"Clicking '{label}'...")
         _mouse_click(client, center["x"], center["y"])

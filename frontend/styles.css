@@ -41,6 +41,9 @@ body{margin:0;font-family:"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var
 .btn-ghost{background:transparent}
 .btn-block{width:100%;margin-top:10px}
 .btn-danger{background:var(--red);color:#fff;border-color:var(--red)}
+#btn-sync{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-width:105px}
+#btn-sync:disabled{cursor:wait;opacity:.8}
+.sync-spinner{width:14px;height:14px;border:2px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:chat-spin .7s linear infinite}
 .icon-btn{border:none;background:none;font-size:18px;cursor:pointer;color:var(--muted)}
 
 /* login — keep a clean light card over the dark brand gradient */
@@ -219,6 +222,8 @@ tbody tr:hover{background:var(--hover)}
 
 @media (max-width:1600px){ .chart-grid{grid-template-columns:repeat(2,1fr)} }
 @media (max-width:1280px){ .body{grid-template-columns:1fr 420px} .chart-grid{grid-template-columns:1fr} }
+@media (max-width:1400px){ .topbar{flex-wrap:wrap;gap:10px} .topbar-right{flex-wrap:wrap} }
+@media (max-width:700px){ .top-nav,.topbar-right{width:100%;margin-left:0} .top-nav{overflow-x:auto} .body{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(400px,1fr) minmax(360px,auto);overflow:auto} }
 
 /* ----------------------------- Insights page ----------------------------- */
 .ins-head-right{display:flex;align-items:center;gap:12px}

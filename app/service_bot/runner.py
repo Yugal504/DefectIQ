@@ -15,6 +15,7 @@ import openpyxl
 
 from ..config import Settings, get_settings
 from ..data_loader import GITHUB_COLS, SMARTSHEET_COLS
+from ..excel_writeback import WORKBOOK_LOCK
 from .github_extractor import ExtractionDisabled, extract_github_issues
 from .smartsheet_extractor import extract_smartsheet_rows
 
@@ -52,6 +53,11 @@ def write_back_to_workbook(
 
 
 def run_extraction(store, settings: Optional[Settings] = None) -> dict:
+    with WORKBOOK_LOCK:
+        return _run_extraction(store, settings)
+
+
+def _run_extraction(store, settings: Optional[Settings] = None) -> dict:
     """Execute one extraction + refresh cycle. Returns a status dict."""
     settings = settings or get_settings()
     report = {"github": "skipped", "smartsheet": "skipped", "errors": []}

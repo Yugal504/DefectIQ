@@ -18,7 +18,8 @@ async function api(path, opts = {}) {
   return res;
 }
 const apiJSON = async (p, o) => (await api(p, o)).json();
-function toast(msg) { const t = $("#toast"); t.textContent = msg; t.classList.remove("hidden"); setTimeout(() => t.classList.add("hidden"), 2600); }
+let toastTimer;
+function toast(msg, duration = 2600) { const t = $("#toast"); clearTimeout(toastTimer); t.textContent = msg; t.classList.remove("hidden"); toastTimer = setTimeout(() => t.classList.add("hidden"), duration); }
 function esc(s) { return (s == null ? "" : String(s)).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
 
 /* ----------------------------- Auth ----------------------------- */
@@ -44,7 +45,7 @@ async function startApp() {
   if (!State.user) { const me = await apiJSON("/api/me"); State.user = me.user; State.perms = me.permissions; }
   $("#user-name").textContent = State.user.name;
   $("#user-role").textContent = State.user.role;
-  applyPermissions(); initChat(); switchView("dashboard"); loadDashboard();
+  applyPermissions(); initChat(); switchView("dashboard"); loadDashboard(); resumeDataSync();
 }
 
 /* ----------------------------- Nav (top tabs) ----------------------------- */
@@ -68,6 +69,52 @@ function switchView(view) {
 $("#btn-refresh").addEventListener("click", async () => {
   try { toast("Refreshing from workbook…"); await apiJSON("/api/refresh", { method: "POST" }); toast("Data refreshed"); loadDashboard(); if (!$("#view-defects").classList.contains("hidden")) loadDefects(); }
   catch (e) { toast(e.message); }
+});
+let syncPollTimer = null;
+function setSyncBusy(busy) {
+  const button = $("#btn-sync");
+  button.disabled = busy;
+  button.setAttribute("aria-busy", String(busy));
+  button.querySelector(".sync-spinner").classList.toggle("hidden", !busy);
+  button.querySelector(".sync-label").textContent = busy ? "Syncing" : "Data Sync";
+  $("#btn-refresh").disabled = busy;
+}
+async function pollDataSync() {
+  try {
+    const result = await apiJSON("/api/data-sync");
+    if (result.status === "running") {
+      setSyncBusy(true);
+      syncPollTimer = setTimeout(pollDataSync, 2000);
+      return;
+    }
+    setSyncBusy(false);
+    if (result.status === "completed") {
+      window.location.reload();
+      return;
+    }
+    if (result.message) toast(result.message, result.status === "failed" ? 12000 : 2600);
+  } catch (error) {
+    if (State.token) syncPollTimer = setTimeout(pollDataSync, 5000);
+    else setSyncBusy(false);
+  }
+}
+async function resumeDataSync() {
+  clearTimeout(syncPollTimer);
+  try {
+    const result = await apiJSON("/api/data-sync");
+    if (result.status === "running") { setSyncBusy(true); pollDataSync(); }
+    else setSyncBusy(false);
+  } catch (error) { setSyncBusy(false); }
+}
+$("#btn-sync").addEventListener("click", async () => {
+  setSyncBusy(true);
+  try {
+    await apiJSON("/api/data-sync", { method: "POST" });
+    pollDataSync();
+  } catch (error) {
+    if (error.message === "Data sync is already running") pollDataSync();
+    else { setSyncBusy(false); toast(error.message); }
+  }
 });
 $("#btn-report").addEventListener("click", () => fetchDownload("/api/export/consolidated"));
 function setFreshness(k) { $("#freshness").textContent = "Data as of: " + (k.last_refreshed || k.reconciled_at || "—"); }

@@ -20,6 +20,7 @@ import os
 import sys
 import time
 from pathlib import Path
+from urllib.parse import urlparse
 
 from dotenv import load_dotenv
 
@@ -88,6 +89,21 @@ def js_present(selector: str) -> str:
     return f"(() => {{ const e = document.querySelector({sel}); return !!(e && e.offsetParent !== null); }})()"
 
 
+def _wait_for_login(client: CDP, timeout: int) -> str:
+    deadline = time.monotonic() + max(timeout, 5)
+    expected_host = urlparse(LOGIN_URL).netloc.lower()
+    print("Waiting for Smartsheet sign-in. Complete any SSO/MFA in the open browser window.")
+    while time.monotonic() < deadline:
+        url = _eval_value(client, "window.location.href") or ""
+        parsed = urlparse(url)
+        if parsed.netloc.lower() == expected_host and not parsed.path.lower().startswith("/login"):
+            print(f"Smartsheet login complete. URL: {url}")
+            return url
+        time.sleep(2)
+    print("Smartsheet sign-in did not complete before the timeout.")
+    return "LOGIN_FAILED"
+
+
 def smartsheet_login(client: CDP, email: str, password: str, mfa_timeout: int = 300) -> str:
     """Perform the full Smartsheet email+password login in the current tab.
 
@@ -102,9 +118,12 @@ def smartsheet_login(client: CDP, email: str, password: str, mfa_timeout: int = 
 
     # If a session already exists, Smartsheet redirects into the app.
     current = _eval_value(client, "window.location.href") or ""
-    if "/login" not in current:
+    parsed = urlparse(current)
+    if parsed.netloc.lower() == urlparse(LOGIN_URL).netloc.lower() and not parsed.path.lower().startswith("/login"):
         print(f"Already authenticated to Smartsheet. URL: {current}")
         return current
+    if parsed.netloc and parsed.netloc.lower() != urlparse(LOGIN_URL).netloc.lower():
+        return _wait_for_login(client, mfa_timeout)
 
     # Step 1 (only when shown): email. When the account is remembered, Smartsheet
     # jumps to /login/providers and there is no #loginEmail field.
@@ -112,7 +131,7 @@ def smartsheet_login(client: CDP, email: str, password: str, mfa_timeout: int = 
         res = _eval_value(client, js_wait_and_fill("#loginEmail", email))
         print("Email field:", res)
         if not str(res).startswith("OK"):
-            return f"EMAIL_FIELD_FAILED:{res}"
+            return _wait_for_login(client, mfa_timeout)
         _eval_value(client, js_click_by_text(["continue", "next"]))
         time.sleep(2)
     else:
@@ -133,29 +152,14 @@ def smartsheet_login(client: CDP, email: str, password: str, mfa_timeout: int = 
     res = _eval_value(client, js_wait_and_fill("#loginPassword", password))
     print("Password field:", res)
     if not str(res).startswith("OK"):
-        return f"PASSWORD_FIELD_FAILED:{res}"
+        return _wait_for_login(client, mfa_timeout)
 
     # Step 4: Sign in.
     res = _eval_value(client, js_wait_and_click("#signInControl"))
     print("Sign in button:", res)
 
     # Wait for login to complete (leave /login), allowing time for MFA.
-    deadline = time.time() + max(mfa_timeout, 5)
-    prompted = False
-    while time.time() < deadline:
-        url = _eval_value(client, "window.location.href") or ""
-        if url and "/login" not in url:
-            print(f"Smartsheet login complete. URL: {url}")
-            return url
-        if not prompted:
-            print(
-                "Waiting for Smartsheet login. If 2FA/MFA or verification is "
-                "required, complete it in the open browser window now..."
-            )
-            prompted = True
-        time.sleep(2)
-
-    return _eval_value(client, "window.location.href") or ""
+    return _wait_for_login(client, mfa_timeout)
 
 
 def main() -> None:

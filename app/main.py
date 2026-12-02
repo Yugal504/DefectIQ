@@ -1,6 +1,8 @@
 """FastAPI backend for the Defect Management Agentic AI Solution."""
 from __future__ import annotations
 
+import os
+import subprocess
 import sys
 import threading
 from contextlib import asynccontextmanager
@@ -33,6 +35,8 @@ else:
 FRONTEND_DIR = _BUNDLE_DIR / "frontend"
 
 state: dict = {}
+_sync_lock = threading.Lock()
+_sync_status = {"status": "idle", "message": ""}
 
 
 @asynccontextmanager
@@ -403,6 +407,47 @@ def chat(body: ChatRequest, user: dict = Depends(require("chat"))):
 
 
 # ------------------------------------------------------------------- refresh
+def _run_data_sync(store: DefectStore) -> None:
+    try:
+        root = Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) else _BUNDLE_DIR
+        command = [sys.executable, "--sync-only"] if getattr(sys, "frozen", False) else [sys.executable, str(root / "main.py"), "--sync-only"]
+        env = os.environ.copy()
+        env["MASTER_EXCEL_PATH"] = str(store.settings.workbook_path.resolve())
+        with excel_writeback.WORKBOOK_LOCK:
+            result = subprocess.run(command, cwd=str(root), env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+            if result.returncode:
+                failures = {21: "GitHub export failed", 22: "Smartsheet export failed; check sign-in and SERVICE_TYPE", 23: "Workbook update failed"}
+                raise RuntimeError(failures.get(result.returncode, "Data sync failed"))
+            store.refresh()
+        status, message = "completed", "Data sync completed"
+    except Exception as exc:
+        print(f"[data-sync] {exc}", flush=True)
+        detail = str(exc) if isinstance(exc, RuntimeError) else "Data sync failed"
+        status, message = "failed", f"{detail}. Check the server output and latest service log."
+    with _sync_lock:
+        _sync_status.update(status=status, message=message)
+
+
+@app.post("/api/data-sync")
+def start_data_sync(user: dict = Depends(require("view"))):
+    with _sync_lock:
+        if _sync_status["status"] == "running":
+            raise HTTPException(status_code=409, detail="Data sync is already running")
+        _sync_status.update(status="running", message="Data sync in progress")
+        try:
+            threading.Thread(target=_run_data_sync, args=(get_store(),), daemon=True).start()
+        except Exception:
+            _sync_status.update(status="failed", message="Could not start data sync")
+            raise HTTPException(status_code=500, detail="Could not start data sync")
+        return dict(_sync_status)
+
+
+@app.get("/api/data-sync")
+def data_sync_status(user: dict = Depends(require("view"))):
+    with _sync_lock:
+        return dict(_sync_status)
+
+
 @app.post("/api/refresh")
 def refresh(user: dict = Depends(require("view"))):
     return run_extraction(get_store(), state["settings"])

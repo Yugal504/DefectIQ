@@ -37,6 +37,18 @@ when changing interpreters rather than reusing its installed native modules.
 
 Logins pause for you to complete any MFA/SSO in the browser window.
 
+Use **Data Sync** in the dashboard to run the GitHub and Smartsheet exports
+and reload the workbook in the background. The dashboard stays available;
+complete any SSO/MFA prompts in the automation browser. The button shows
+progress until the sync finishes. Failures are recorded in the latest
+`logs/service_log_*.txt` file or the dashboard server output. The configured
+automation browser port must be free before starting a sync. Refresh and Excel
+write-back operations wait until the sync finishes. A sync updates the dashboard
+only after both exports succeed; a Smartsheet export failure may require signing
+in again or selecting the matching `SERVICE_TYPE` below. Sync replaces both
+source sheets with the latest exports and removes outdated issue rows while
+preserving mappings for issues that remain in the export.
+
 > To start **only the dashboard** (no extraction): `.\.venv\Scripts\python.exe run.py`
 
 ## Smartsheet service type
@@ -128,6 +140,6 @@ DefectIQ_AI_Solution/
   The dashboard no longer depends on an external CDN, which previously stalled
   the sign-in page in managed/corporate Edge.
 - The data-load step saves a timestamped backup of the workbook under
-  `data/Archive/` before every write. Saving the `.xlsm` via openpyxl rebuilds
-  the file and drops pre-built PivotTable sheets (the dashboard computes its own
-  charts/KPIs from the raw sheets).
+  `data/Archive/` before every write. Data Sync stages the `.xlsm` update,
+  preserves its classification label, and fails if workbook components would
+  be removed. Other data-load modes still rebuild the workbook with openpyxl.
